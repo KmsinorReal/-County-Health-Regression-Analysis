@@ -1,8 +1,4 @@
----
-title: "Project 3"
-author: "Keaton Sinor"
-date: "2026-11-25"
-output: html_document
+
 ---
 
 ```{r setup, include=FALSE}
