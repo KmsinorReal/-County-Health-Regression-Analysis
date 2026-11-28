@@ -1,0 +1,474 @@
+---
+title: "Project 3"
+author: "Keaton Sinor"
+date: "2026-11-25"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Introduction
+
+How does U.S. Counties population density, median household income, and high school completion rates related to differences in life expectancy across the United States?
+
+This project looks at the relationship between county population density, median household income, high school completion rates, and life expectancy across U.S. counties using data from the 2025 County Health Rankings annual findings.
+
+Counties that have lower population density could be getting less priority in equipping the residents with proper healthcare and resources to achieve a higher life expectancy. The same goes for median household income as areas with lower income could struggle to acquire adequate care and needs needed to increase life expectancy. Finally, areas where people are struggling more to get their high school diploma could have a harder time getting jobs with the income needed to pay for the things they need.
+
+## Background
+
+Life expectancy for newborns is measured on the amount of time the baby is expected to live based off of current mortality rates. Life expectancy relates significantly across counties across the United States. There is a lot of previous research to suggest that different social, economic, and health factors influence the geographic differences of life expectancy. Prior research suggests that geographic differences in life expectancy has increased since 1980(Dwyer-Lindgren et al.).
+
+Household income is one economic factor that has been cited to be a big factor that influences life expectancy in counties. People that have a higher income can have greater access to healthy foods, quality healthcare, and other resources that contribute to health outcomes. In a study conducted in 2016, it was found that higher income was associated with higher life expectancy(Chetty et al.).
+
+Highest educational attainment is another factor that possibly contributes to differences in life expectancy across counties in the U.S.. It can lead to greater employment opportunities and knowledge of health. A 2025 study found that people aged 25 who graduated high school had a life expectancy between 3.4-5.1 years greater than people aged 25 who didn't graduate high school(Mokdad et al.)
+
+The population density of a county could also contribute to life expectancy because communities that have different population density could vary in built infrastructure, access to healthcare and resources. Between the years of 2005 and 2009, a study found that the average life expectancy was 2.4 years higher in metropolitan areas versus rural areas(Singh et al.) Even though that the population size of a county doesn't directly correlate to the development and urbanization of an area. These findings can give us a basis to discover the relationship between population size and life expectancy in counties.
+
+#### References
+
+Chetty, R., Stepner, M., Abraham, S., Lin, S., Scuderi, B., Turner, N., Bergeron, A., & Cutler, D. (2016). The association between income and life expectancy in the United States, 2001–2014. *JAMA, 315*(16), 1750–1766. <https://doi.org/10.1001/jama.2016.4226>
+
+County Health Rankings & Roadmaps. (2025). *2025 County Health Rankings analytic data* [Data set]. University of Wisconsin Population Health Institute. <https://www.countyhealthrankings.org/health-data>
+
+Dwyer-Lindgren, L., Bertozzi-Villa, A., Stubbs, R. W., Morozoff, C., Mackenbach, J. P., van Lenthe, F. J., Mokdad, A. H., & Murray, C. J. L. (2017). Inequalities in life expectancy among US counties, 1980 to 2014: Temporal trends and key drivers. *JAMA Internal Medicine, 177*(7), 1003–1011. <https://doi.org/10.1001/jamainternmed.2017.0918>
+
+Global Burden of Disease US Health Disparities Collaborators. (2025). Life expectancy by county and educational attainment in the USA, 2000–19: An observational analysis. *The Lancet Public Health, 10*(2), e136–e147. [https://doi.org/10.1016/S2468-2667(24)00303-7](https://doi.org/10.1016/S2468-2667(24)00303-7)
+
+Singh, G. K., & Siahpush, M. (2014). Widening rural-urban disparities in life expectancy, U.S., 1969–2009. *American Journal of Preventive Medicine, 46*(2), e19–e29. <https://doi.org/10.1016/j.amepre.2013.10.017>
+
+## Data and Methods
+
+The data that is being used in this project comes from the U.S. County Health Rankings annual release that is published by the University of Wisconsin Population Health Institute. The dataset gives us measurements at the county level of different health outcomes and factors that contribute to population health across the United States.
+
+I selected four variables for this analysis. The variables include population density, median household income, high school completion rates, and life expectancy. We are using life expectancy as the dependent variable, and the other three variables as independent variables.
+
+We will use the tigris package to get geographic county limits in R. The U.S. County Health Rankings and the geographic data will be joined using FIPS codes to identify counties.
+
+| Variable | Description | Units |
+|----|----|----|
+| Life expectancy | Expected length of a newborns life based on current rates of mortality | Years |
+| Population Density | Total number of residents in a county divided by county land area | People |
+| Median household income | Middle income of households in a county. | U.S. Dollars(\$) |
+| High School Completion | Percentage of adults with a High School Diploma aged 25 or older | Percent |
+
+: Variable Descriptions
+
+```{r}
+# Load needed packages
+library(tidyverse)
+library(sf)
+library(tigris)
+library(tmap)
+```
+
+```{r}
+HealthData <- read.csv(
+  "https://www.countyhealthrankings.org/sites/default/files/media/document/analytic_data2025_v3.csv",
+  skip = 1,
+  colClasses = c(fipscode = "character")
+)
+
+head(HealthData)
+```
+
+```{r}
+# select and rename variables
+CountyHealth <- HealthData |>
+  select(
+    fipscode,
+    state,
+    county,
+    LifeExpectancy = v147_rawvalue,
+    Population = v051_rawvalue,
+    MedianIncome = v063_rawvalue,
+    HighSchoolCompletion = v168_rawvalue
+  )
+
+View(CountyHealth)
+```
+
+```{r}
+# remove state and national observations
+CountyHealth <- CountyHealth |>
+  filter(substr(fipscode, 3, 5) != "000")
+
+View(CountyHealth)
+```
+
+```{r}
+# high school completion to percentage
+CountyHealth <- CountyHealth |>
+  mutate(
+    HighSchoolCompletion = HighSchoolCompletion * 100
+  )
+```
+
+```{r}
+# check for missed values
+colSums(is.na(CountyHealth))
+```
+
+```{r}
+# Remove missing valuables
+CountyHealth <- CountyHealth|>
+  drop_na()
+
+View(CountyHealth)
+```
+
+The original data set from County Health rankings had 3,204 observations and 796 variables. The data set was changed to include just the four variables being investigated and the geographic level identifiers. The observations at the national and state level were removed to focus the analysis on county differences in life expectancy. The data for High School Completion was converted from a proportion to a percentage to allow for easier analysis. The missing values for any of the four variables of interest were removed. From the original 3,152 observations, 3,060 remained after removing missing values.
+
+```{r}
+# get county borders
+us_counties <- counties(
+  cb = TRUE,
+  year = 2023,
+  class = "sf"
+)
+```
+
+```{r}
+# select columns that are needed
+us_counties <- us_counties |>
+  select(GEOID, ALAND, geometry)
+```
+
+```{r}
+# join the data sets
+county_health_spatial <- us_counties |>
+  inner_join(
+    CountyHealth,
+    by = c("GEOID" = "fipscode")
+  )
+
+nrow(county_health_spatial)
+```
+
+```{r}
+# Calculate the population density
+county_health_spatial <- county_health_spatial |>
+  mutate(
+    LandArea = ALAND / 1000000,
+    PopulationDensity = Population / LandArea
+  )
+```
+
+```{r}
+# gives us a geographic projection from EPSG:9311
+county_health_spatial <- county_health_spatial |>
+  st_transform(9311)
+```
+
+```{r}
+# mean, median, standard deviation, max, min of Life Expectancy
+summary(county_health_spatial$LifeExpectancy)
+sd(county_health_spatial$LifeExpectancy)
+```
+
+```{r}
+# mean, median, standard deviation, max, min of county population density
+summary(county_health_spatial$PopulationDensity)
+sd(county_health_spatial$PopulationDensity)
+```
+
+```{r}
+# mean, median, standard deviation, max, min of median household income
+summary(county_health_spatial$MedianIncome)
+sd(county_health_spatial$MedianIncome)
+```
+
+```{r}
+# mean, median, standard deviation, max, min of High School completion
+summary(county_health_spatial$HighSchoolCompletion)
+sd(county_health_spatial$HighSchoolCompletion)
+```
+
+```{r}
+# Histogram of Life Expectancy
+ggplot(county_health_spatial, aes(x = LifeExpectancy)) +
+  geom_histogram(bins = 30, fill = "steelblue", color = "black") +
+  labs(
+    title = "Distribution of County Life Expectancy",
+    x = "Life Expectancy (Years)",
+    y = "Number of Counties"
+  )
+```
+
+```{r}
+# Histogram of County Population Density
+ggplot(county_health_spatial, aes(x = PopulationDensity)) +
+  geom_histogram(bins = 30, fill = "steelblue", color = "black") + 
+  scale_x_continuous(labels = scales::comma) +
+  labs(
+    title = "Distribution of County Population Density",
+    x = "Population Density(People/km^2)",
+    y = "Number of Counties"
+  )
+```
+
+```{r}
+# Histogram of median household income
+ggplot(county_health_spatial, aes(x = MedianIncome)) +
+  geom_histogram(bins = 30, fill = "steelblue", color = "black") +
+  labs(
+    title = "Distribution of Median Household Income",
+    x = "Median Household Income ($)",
+    y = "Number of Counties"
+  )
+```
+
+```{r}
+# Histogram of high school completion
+ggplot(county_health_spatial, aes(x = HighSchoolCompletion)) +
+  geom_histogram(bins = 30, fill = "steelblue", color = "black") +
+  labs(
+    title = "Distribution of High School Completion",
+    x = "High School Completion (%)",
+    y = "Number of Counties"
+  )
+```
+
+```{r}
+# boxplot of life expectancy
+ggplot(county_health_spatial, aes(y = LifeExpectancy)) +
+  geom_boxplot(fill = "steelblue") +
+  labs(
+    title = "Boxplot of County Life Expectancy",
+    y = "Life Expectancy (Years)"
+  )
+```
+
+```{r}
+# boxplot of population density
+ggplot(county_health_spatial, aes(y = PopulationDensity)) +
+  scale_y_continuous(labels = scales::comma) +
+  geom_boxplot(fill = "steelblue") +
+  labs(
+    title = "Boxplot of County Population Density",
+    y = "Population Density (people/km^2)"
+  )
+```
+
+```{r}
+# boxplot of median household income
+ggplot(county_health_spatial, aes(y = MedianIncome)) +
+  geom_boxplot(fill = "steelblue") +
+  labs(
+    title = "Boxplot of Median Household Income",
+    y = "Median Household Income ($)"
+  )
+```
+
+```{r}
+# boxplot of high school completion
+ggplot(county_health_spatial, aes(y = HighSchoolCompletion)) +
+  geom_boxplot(fill = "steelblue") +
+  labs(
+    title = "Boxplot of High School Completion",
+    y = "High School Completion (%)"
+  )
+```
+
+```{r}
+# shift positions to make maps easier to read
+county_health_map <- county_health_spatial |>
+  st_transform(4269) |>
+  shift_geometry()
+```
+
+```{r}
+# map of life expectancy
+tm_shape(county_health_map) +
+  tm_polygons(
+    fill = "LifeExpectancy",
+    fill.scale = tm_scale_intervals(
+      style = "jenks",
+      values = "brewer.yl_gn_bu"
+    ),
+    fill.legend = tm_legend(title = "Life Expectancy (Years)"),
+    col = NULL
+  ) +
+  tm_title("Life Expectancy Across U.S. Counties") +
+  tm_credits("Author: Keaton Sinor Date: 11/24/2026 \nSource: 2025 County Health Rankings") +
+  tm_layout(
+    scale = 0.8,
+    inner.margins = c(0.01, 0.01, 0.01, 0.01),
+    legend.outside = TRUE
+  )
+```
+
+```{r}
+# map of county population density
+tm_shape(county_health_map) +
+  tm_polygons(
+    fill = "PopulationDensity",
+    fill.scale = tm_scale_intervals(
+      style = "fisher",
+      values = "brewer.blues"
+    ),
+    fill.legend = tm_legend(title = "Population Density (People/km^2)"), size = 0.5, col = NULL
+  ) +
+  tm_title("Population Density Across U.S. Counties") +
+  tm_credits("Author: Keaton Sinor Date: 11/24/2026 \nSource: 2025 County Health Rankings, U.S. Census Bureau", size = 0.5) +
+  tm_layout(
+    scale = 0.8,
+    inner.margins = c(0.01, 0.01, 0.01, 0.01),
+    legend.outside = TRUE
+  )
+```
+
+```{r}
+# Map of median household income
+tm_shape(county_health_map) +
+  tm_polygons(
+    fill = "MedianIncome",
+    fill.scale = tm_scale_intervals(
+      style = "fisher",
+      values = "brewer.greens"
+    ),
+    fill.legend = tm_legend(title = "Median Household Income ($)"),
+    col = NULL
+  ) +
+  tm_title("Median Household Income Across U.S. Counties") +
+  tm_credits("Author: Keaton Sinor Date: 11/24/2026 \nSource: 2025 County Health Rankings", size = 0.4) +
+  tm_layout(
+    scale = 0.8,
+    inner.margins = c(0.01, 0.01, 0.01, 0.01),
+    legend.outside = TRUE
+  )
+```
+
+```{r}
+# Map of high school completion
+tm_shape(county_health_map) +
+  tm_polygons(
+    fill = "HighSchoolCompletion",
+    fill.scale = tm_scale_intervals(
+      style = "fisher",
+      values = "brewer.purples"
+    ),
+    fill.legend = tm_legend(title = "High School Completion (%)"),
+    col = NULL
+  ) +
+  tm_title("High School Completion Across U.S. Counties") +
+  tm_credits("Author: Keaton Sinor Date: 11/24/2026 \nSource: 2025 County Health Rankings", size = 0.5) +
+  tm_layout(
+    scale = 0.8,
+    inner.margins = c(0.01, 0.01, 0.01, 0.01),
+    legend.outside = TRUE
+  )
+```
+
+```{r}
+# Correlation analysis
+CorrelationData <- county_health_spatial |>
+  st_drop_geometry() |>
+  select(
+    LifeExpectancy,
+    PopulationDensity,
+    MedianIncome,
+    HighSchoolCompletion
+  )
+
+cor(CorrelationData)
+```
+
+## Results
+
+Multiple linear regression was the method used to see the relationship between the dependent variable life expectancy and the independent variables of population density, median household income, and high school graduation in U.S. Counties. This method is used so that we can analyze the relationship between the variables and get rid of influence from other independent variables.
+
+```{r}
+# Creates multiple linear regression model
+LifeExpectancyModel <- lm(
+  LifeExpectancy ~ PopulationDensity + MedianIncome + HighSchoolCompletion,
+  data = county_health_spatial
+)
+
+# Displays results of regression model
+summary(LifeExpectancyModel)
+```
+
+Since p-value\<2.2e-16\<0.05, we reject the null hypothesis, there is statistically significant evidence that at least one of the independent variables is linearly associated with life expectancy in U.S. counties after controlling for other predictors.
+
+Approximately 52.5% of the variation in life expectancy across U.S. counties is explained by population density, median household income, and high school completion in the multiple regression model. The remaining 47.5% of variation is not able to be explained by the model.
+
+```{r}
+# examine performance of the regression model
+plot(LifeExpectancyModel)
+```
+
+```{r}
+# add residuals to the data set
+county_health_spatial$Residuals <- residuals(LifeExpectancyModel)
+```
+
+```{r}
+# recreate mapping data set including residuals
+county_health_map <- county_health_spatial |>
+  st_transform(4269) |>
+  shift_geometry()
+```
+
+```{r}
+# Map of multiple regression residuals
+tm_shape(county_health_map) +
+  tm_polygons(
+    fill = "Residuals",
+    fill.scale = tm_scale_intervals(
+      style = "fixed",
+      breaks = c(-Inf, -4, -2, -1, 1, 2, 4, Inf),
+      values = "brewer.rd_bu"
+    ),
+    fill.legend = tm_legend(title = "Residuals (Years)"),
+    col = NULL
+  ) +
+  tm_title("Multiple Regression Residuals Across U.S. Counties") +
+  tm_credits("Author: Keaton Sinor Date: 11/24/2026 \nSource: 2025 County Health Rankings") +
+  tm_layout(
+    scale = 0.8,
+    inner.margins = c(0.01, 0.01, 0.01, 0.01),
+    legend.outside = TRUE
+  )
+```
+
+```{r}
+# Summary of results
+cor(CorrelationData)
+
+summary(LifeExpectancyModel)
+
+summary(residuals(LifeExpectancyModel))
+```
+
+The correlation analysis that we computed told us that median household income had the highest positive linear relationship with life expectancy(r=0.70), second was high school completion(r=0.52), and last was population density(r=0.12).
+
+Median household income and high school completion were both statistically significant predictors of life expectancy among U.S. counties(p\<2e-16). For every \$10,000 increase in median household income, the predicted life expectancy increases by approximately 1.28 years. Also, for every one percentage increase in high school completion rates, the predicted life expectancy increases by approximately 0.15 years.
+
+County population density was not statistically significant(p=0.183), there is insufficient evidence of a linear association between the population of counties and life expectancy.
+
+The standard error of the residuals was approximately 2.5 years, the residuals ranged from -16.51 and 16.08 years. Even though the model does explain over half the variation in life expectancy, there is still significant differences among the observed and predicted values of life expectancy that remain.
+
+## Conclusion
+
+This project looked at the relationship between life expectancy, population density, median household income, and high school completion rates among U.S. counties. We found that the multiple linear regression model was statistically significant overall and gave us an explanation for approximately 52.5% of the variation in life expectancy across U.S. Counties. Median household income and high school completion rates both had statistically significant positive associations with life expectancy in U.S. Counties. This was consistent with our expectations for the results and previous research we looked at. However, the population density of U.S. Counties not having a statistically significant association with life expectancy was surprising for me. When formulating the question for this assignment, I expected population density to have a big influence to life expectancy due to areas with higher population density possibly having greater access to healthcare and resources.
+
+The results suggest to us that social and economic factors such as median household income and educational attainment play a significant role in explaining geographic differences in life expectancy across U.S. Counties. Approximately 47.5% of the variation cannot be explained by the model, this suggests to us that other factors could play a significant role in the differences in life expectancy. There was also geographic patterns that were revealed to us by the residual map, showing that there was a concentration of over predicting life expectancy in a lot of counties in the southeastern united states.
+
+Certain limitations to the analysis include the fact that the geographic pattern we identified just now suggest to us that spatial autocorrelation may exist which could affect the independence of observations from the data. To improve on the quality of research in the future. Incorporating new/different indpedent variables such as access to healthcare and minority demographics that could potentially increase the amount of variation in life expectancy explained by the model. Also, conducting a spatial autocorrelation analysis on the residuals of the regression model could help us find out if geographic clustering that is statistically significant is present.
+
+## References
+
+Chetty, R., Stepner, M., Abraham, S., Lin, S., Scuderi, B., Turner, N., Bergeron, A., & Cutler, D. (2016). The association between income and life expectancy in the United States, 2001–2014. *JAMA, 315*(16), 1750–1766. <https://doi.org/10.1001/jama.2016.4226>
+
+County Health Rankings & Roadmaps. (2025). *2025 County Health Rankings analytic data* [Data set]. University of Wisconsin Population Health Institute. <https://www.countyhealthrankings.org/health-data>
+
+Dwyer-Lindgren, L., Bertozzi-Villa, A., Stubbs, R. W., Morozoff, C., Mackenbach, J. P., van Lenthe, F. J., Mokdad, A. H., & Murray, C. J. L. (2017). Inequalities in life expectancy among US counties, 1980 to 2014: Temporal trends and key drivers. *JAMA Internal Medicine, 177*(7), 1003–1011. <https://doi.org/10.1001/jamainternmed.2017.0918>
+
+Global Burden of Disease US Health Disparities Collaborators. (2025). Life expectancy by county and educational attainment in the USA, 2000–19: An observational analysis. *The Lancet Public Health, 10*(2), e136–e147. [https://doi.org/10.1016/S2468-2667(24)00303-7](https://doi.org/10.1016/S2468-2667(24)00303-7)
+
+Singh, G. K., & Siahpush, M. (2014). Widening rural-urban disparities in life expectancy, U.S., 1969–2009. *American Journal of Preventive Medicine, 46*(2), e19–e29. <https://doi.org/10.1016/j.amepre.2013.10.017>
+
+U.S. Census Bureau. (2023). 2023 cartographic boundary files: Counties [Data set]. <https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html>
